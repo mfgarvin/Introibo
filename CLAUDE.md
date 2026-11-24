@@ -146,9 +146,12 @@ multiple worship sites gets one record each; `parish_id` is the identity, not
   day/time filters drop it, and `Parish.previewMassTime` skips past it. A view
   that wants the suspended rows asks for them: `groupByBucket(...,
   includeCancelled: true)`. It is re-derived from scratch every scraper run,
-  so nothing has to expire it. **Live count is currently zero** — the field
-  shipped with a week whose bulletins had none — so the code paths are
-  exercised by tests (`test/cancelled_schedule_test.dart`), not yet by data.
+  so nothing has to expire it. **First live in the 2026-11-21 data** (34
+  entries, nearly all Thanksgiving-week Thursday/Friday Masses; tests in
+  `test/cancelled_schedule_test.dart`). The badge shows `notes` as the
+  *reason*, but live notes on cancelled rows are usually standing annotations
+  ("First Friday only", "(September–May)"), not reasons — none of the 34 had a
+  real one.
 - `anchoredWeek` on `ScheduleEntry` — from `anchored_week` (`{weekday,
   weeks_of_month, offset_days}`): "the Thursday before the First Friday". Live
   on 6 confession entries since 2026-09-19. `occursOn` steps back to the anchor
@@ -386,4 +389,4 @@ A few non-obvious facts from that history worth keeping in view here:
 - **Versioning**: semver lives in `pubspec.yaml` and is bumped by **`tool/release.sh`** (`beta` / `release` / `patch` / `minor` / `major` / `show`), which rewrites the version, commits, and tags `vX.Y.Z`. Never hand-edit the version line.
 - **Build number** is git-derived (`git rev-list --count HEAD`) on both platforms: Android via `gitBuildNumber` in `android/app/build.gradle`; iOS via a "Set Build Number From Git" Xcode Run Script phase that rewrites `CFBundleVersion` (in `ios/Runner.xcodeproj/project.pbxproj`, **verified on a Mac 2026-09-13** — it produced build 155 for the App Store submission). The pubspec `+N` is a committed *floor* (kept in step with the commit count by `tool/release.sh`) — builds take `max(commit count, floor)`, so a rewritten history can't lower the number. **Release** builds with no usable git hard-fail rather than fall back; debug builds still fall back to the floor.
 - **iOS cleartext**: the liturgy API's plain-HTTP exception is scoped in `ios/Runner/Info.plist` via `NSAppTransportSecurity → NSExceptionDomains` (`calapi.inadiutorium.cz`), mirroring the Android `network_security_config.xml`. Location usage strings are also present. Bundle id, signing and app icons are all done. Apple ID `6803622742`. Shipped from a Mac: **1.0.0 (build 155)** live 2026-09-18, **1.1.0 (build 171)** published 2026-10-03 — see [`docs/ios-testflight.md`](docs/ios-testflight.md) ("Shipping an update") for the update path, which is shorter than a first submission.
-- **1.1.0** (tag `v1.1.0` on `8359ead`) is out on both stores: Play **internal testing** as versionCode 171, and iOS build 171 published 2026-10-03. `tool/release.sh` refuses untracked files, and `docs/feature-ideas.md` is deliberately untracked — move it aside for the bump.
+- **1.1.0** (tag `v1.1.0` on `8359ead`) is **public on both stores**: Play production as versionCode 171 (promoted from internal testing; confirmed by 2026-10-16), and iOS build 171 published 2026-10-03. `tool/release.sh` refuses untracked files, and `docs/feature-ideas.md` is deliberately untracked — move it aside for the bump.
