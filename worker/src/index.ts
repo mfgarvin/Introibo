@@ -259,6 +259,30 @@ async function handleAdminDelete(env: Env, id: number): Promise<Response> {
   return json({ ok: true, id, deleted: true });
 }
 
+// ───────────────────────── issue categories ─────────────────────────
+
+/// The app's "what needs updating" chips, keyed by the ids it sends (mirror of
+/// `_issueOptions` in lib/pages/parish_detail_page.dart). Stored raw in D1 as a
+/// comma-separated list; labelled only for display. An id missing from here —
+/// a newer app build with a new chip — shows as itself rather than vanishing.
+const ISSUE_LABELS: Record<string, string> = {
+  mass_times: 'Mass Times',
+  confession: 'Confession Times',
+  adoration: 'Adoration',
+  address: 'Address',
+  phone: 'Phone Number',
+  website: 'Website',
+  other: 'Other',
+};
+
+function issueLabels(raw: string | null): string[] {
+  return (raw ?? '')
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean)
+    .map((id) => ISSUE_LABELS[id] ?? id);
+}
+
 // ───────────────────────── digest ─────────────────────────
 
 interface DigestRow {
@@ -290,9 +314,15 @@ function formatDigest(rows: DigestRow[], env: Env): string {
 
   let shown = 0;
   for (const r of rows) {
+    // "[issue: Mass Times, Address]" — the chips are the triage signal, and
+    // the body is often just "No additional details."
+    const cats = issueLabels(r.issue_categories);
+    const status = r.status
+      ? ` [${r.status}${cats.length ? `: ${cats.join(', ')}` : ''}]`
+      : '';
     const tag =
       r.kind === 'parish_data'
-        ? `🏛️ ${r.parish_name ?? 'parish'}${r.status ? ` [${r.status}]` : ''}`
+        ? `🏛️ ${r.parish_name ?? 'parish'}${status}`
         : '💬 general';
     const email = r.reply_email ? ` — ✉️ ${r.reply_email}` : '';
     const body = (r.body ?? '').replace(/\s+/g, ' ').trim();
@@ -470,6 +500,11 @@ const ADMIN_HTML = /* html */ `<!doctype html>
   .pill.parish_data { background:var(--pill-pd); color:var(--pill-pd-ink); }
   .pill.done { background:var(--pill-done); color:var(--pill-done-ink); }
   .status { font-size:12px; color:var(--muted); }
+  /* What the reporter said is wrong — outlined, so it reads as a tag on the
+     report rather than another state pill like PARISH/RESOLVED. */
+  .cat { font-size:12px; font-weight:600; padding:2px 9px; border-radius:20px;
+    border:1px solid var(--line); color:var(--ink); white-space:nowrap; }
+  .row.done .cat { color:var(--muted); }
   .when { color:var(--muted); font-size:13px; font-variant-numeric:tabular-nums; }
   .parish { font-weight:600; font-size:17px; }
   /* The submitted text is the point of the page — give it real size and
@@ -538,10 +573,15 @@ const ADMIN_HTML = /* html */ `<!doctype html>
   ];
   const MONO = { parish_id:1, app_version:1, build_number:1, client_ip:1 };
 
+  const ISSUE_LABELS = ${JSON.stringify(ISSUE_LABELS)};
+  const catLabels = (raw) => (raw || '').split(',').map(s => s.trim())
+    .filter(Boolean).map(id => ISSUE_LABELS[id] || id);
+
   function render() {
     const q = qEl.value.trim().toLowerCase();
     const shown = rows.filter(r => !q ||
-      [r.body, r.parish_name, r.reply_email].some(v => (v||'').toLowerCase().includes(q)));
+      [r.body, r.parish_name, r.reply_email, catLabels(r.issue_categories).join(' ')]
+        .some(v => (v||'').toLowerCase().includes(q)));
     statsEl.innerHTML = '<b>' + openCount + '</b> open · showing <b>' + shown.length + '</b>'
       + (shown.length !== rows.length ? ' of ' + rows.length : '');
     if (!shown.length) { listEl.innerHTML = '<p class="empty">Nothing here.</p>'; return; }
@@ -550,11 +590,15 @@ const ADMIN_HTML = /* html */ `<!doctype html>
       const title = r.kind === 'parish_data'
         ? '<span class="parish">' + esc(r.parish_name || 'Parish') + '</span>'
           + (r.status ? ' <span class="status">[' + esc(r.status) + ']</span>' : '')
+          + catLabels(r.issue_categories)
+              .map(l => ' <span class="cat">' + esc(l) + '</span>').join('')
         : '<span class="parish">General feedback</span>';
       const detail = DETAIL_FIELDS.map(function (f) {
         const cls = MONO[f[0]] ? ' class="mono"' : '';
+        const v = f[0] === 'issue_categories'
+          ? catLabels(r.issue_categories).join(', ') : r[f[0]];
         return '<dt>' + f[1] + '</dt><dd' + cls + '>'
-          + (esc(r[f[0]]) || '<span style=opacity:.5>—</span>') + '</dd>';
+          + (esc(v) || '<span style=opacity:.5>—</span>') + '</dd>';
       }).join('');
       return '<details class="row' + (done ? ' done' : '') + '" data-id="' + r.id + '"><summary>'
         + '<span class="id">#' + r.id + '</span>'
