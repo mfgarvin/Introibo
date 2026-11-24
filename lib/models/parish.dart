@@ -1,3 +1,4 @@
+import '../utils/christmas.dart' show displaceWeeklyOnChristmas;
 import '../utils/schedule_parser.dart';
 
 class Parish {
@@ -97,7 +98,10 @@ class Parish {
       phone: json['phone'] ?? 'No Phone Listed',
       website: json['website'] ?? 'No Website',
       contactInfo: json['contact_info'] ?? 'See parish website',
-      massTimes: ScheduleEntry.listFromJson(schedules['mass']),
+      // Christmas Day's printed Masses replace that weekday's weekly ones —
+      // applied here, once, so every view that asks occursOn() agrees.
+      massTimes:
+          displaceWeeklyOnChristmas(ScheduleEntry.listFromJson(schedules['mass'])),
       confTimes: ScheduleEntry.listFromJson(schedules['confession']),
       adoration: adorationEntries,
       adorationIsPerpetual: perpetual,

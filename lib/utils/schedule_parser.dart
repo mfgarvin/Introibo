@@ -100,6 +100,14 @@ class ScheduleEntry {
   /// [ScheduleParser.findNextOccurrence] and friends filter it out.
   final bool cancelled;
 
+  /// Calendar days on which this *recurring* entry does not happen because a
+  /// dated schedule replaces it — set by `displaceWeeklyOnChristmas`
+  /// (lib/utils/christmas.dart), never by the exporter. A weekly Friday 8:30
+  /// is not Christmas Day's 8:30 when the parish has printed its Christmas
+  /// Masses. Consulted by [occursOn] and, through the day scan, by
+  /// [nextOccurrence]; ignored on a dated entry. Null means never displaced.
+  final List<DateTime>? displacedOn;
+
   ScheduleEntry({
     required this.dayOfWeek,
     required this.hour,
@@ -114,7 +122,31 @@ class ScheduleEntry {
     this.excludedWeeks,
     this.anchoredWeek,
     this.cancelled = false,
+    this.displacedOn,
   });
+
+  /// This entry, not occurring on [days]. See [displacedOn].
+  ScheduleEntry displacedOnDays(List<DateTime> days) => ScheduleEntry(
+        dayOfWeek: dayOfWeek,
+        hour: hour,
+        minute: minute,
+        endHour: endHour,
+        endMinute: endMinute,
+        endNextDay: endNextDay,
+        date: date,
+        language: language,
+        note: note,
+        weeksOfMonth: weeksOfMonth,
+        excludedWeeks: excludedWeeks,
+        anchoredWeek: anchoredWeek,
+        cancelled: cancelled,
+        displacedOn: [...?displacedOn, ...days],
+      );
+
+  bool _isDisplacedOn(DateTime day) =>
+      displacedOn?.any((d) =>
+          d.year == day.year && d.month == day.month && d.day == day.day) ??
+      false;
 
   /// True when the entry carries a real window, not just a start time.
   ///
@@ -163,6 +195,7 @@ class ScheduleEntry {
           day.day == date!.day;
     }
     if (day.weekday != dayOfWeek) return false;
+    if (_isDisplacedOn(day)) return false;
     if (!isMonthly) return true;
 
     final anchor = anchoredWeek;
@@ -473,8 +506,9 @@ class ScheduleEntry {
       return DateTime(date!.year, date!.month, date!.day, hour, minute);
     }
 
-    if (isMonthly) {
+    if (isMonthly || displacedOn != null) {
       // A monthly rule can't be reached by adding 7, so scan candidate days.
+      // Nor can a weekly one with a displaced day: adding 7 would land on it.
       // The bound is generous — a `[5]`-only slot can be ~3 months out — and
       // falling through to the weekly arithmetic keeps an unforeseen rule
       // showing a Mass too often rather than hiding it entirely.

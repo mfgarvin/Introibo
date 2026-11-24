@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../main.dart' show cardBorderFor;
+import '../utils/christmas.dart' show isChristmasMass;
 import '../utils/layout_scale.dart';
 import '../utils/schedule_parser.dart';
 import 'cancelled_badge.dart';
@@ -23,6 +24,10 @@ class MassScheduleCard extends StatelessWidget {
   final Color subtextColor;
   final bool isDark;
 
+  /// The moment the upcoming list is measured from; null means now. Lets a
+  /// test place itself before a holiday instead of depending on the date.
+  final DateTime? now;
+
   const MassScheduleCard({
     super.key,
     required this.icon,
@@ -34,6 +39,7 @@ class MassScheduleCard extends StatelessWidget {
     required this.textColor,
     required this.subtextColor,
     required this.isDark,
+    this.now,
   });
 
   /// A weekend Mass = any Sunday Mass, or a Saturday Mass at/after noon (Vigil).
@@ -43,15 +49,18 @@ class MassScheduleCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final now = DateTime.now();
+    final now = this.now ?? DateTime.now();
 
     final regular = items.where((e) => !e.isDated).toList();
     final weekend = regular.where(_isWeekend).toList();
     final weekday = regular.where((e) => !_isWeekend(e)).toList();
 
-    // Upcoming dated/holiday Masses (next ~21 days), soonest first.
+    // Upcoming dated/holiday Masses (next ~21 days), soonest first. Christmas
+    // has its own card on the parish page for all of Advent (which is longer
+    // than this window), so its Masses are left to it.
     final special = items
-        .where((e) => e.isDated && !e.isPast(now, kCountMassInProgress))
+        .where((e) => e.isDated && !isChristmasMass(e))
+        .where((e) => !e.isPast(now, kCountMassInProgress))
         .where((e) =>
             e.minutesUntilNext(now, kCountMassInProgress) <= 21 * 24 * 60)
         .toList()

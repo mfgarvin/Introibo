@@ -16,6 +16,8 @@ import '../widgets/next_mass_banner.dart';
 import '../widgets/timeline_schedule_card.dart';
 import '../widgets/mass_schedule_card.dart';
 import '../widgets/invite_feedback_card.dart';
+import '../widgets/christmas_schedule_card.dart';
+import '../utils/christmas.dart';
 import 'filtered_parish_list_page.dart' show ParishFilter;
 
 class ParishDetailPage extends StatefulWidget {
@@ -454,6 +456,25 @@ class _ParishDetailPageState extends State<ParishDetailPage> {
                       subtextColor: subtextColor,
                       onTap: () => _showDataFeedbackSheet(
                           cardColor, textColor, subtextColor),
+                    ),
+                    const SizedBox(height: 16),
+                  ],
+
+                  // Christmas Masses, through Advent: their own card, above
+                  // the standing schedule rather than folded into it.
+                  if (currentChristmasSeasonYear() case final int year)
+                    ...[
+                    ChristmasScheduleCard(
+                      masses: christmasMasses(parish, year),
+                      year: year,
+                      accent: goldTextAccentFor(isDark: isDark),
+                      cardColor: cardColor,
+                      textColor: textColor,
+                      subtextColor: subtextColor,
+                      isDark: isDark,
+                      onOpenBulletin: (parish.bulletinUrl ?? '').isNotEmpty
+                          ? _launchBulletin
+                          : null,
                     ),
                     const SizedBox(height: 16),
                   ],

@@ -30,6 +30,8 @@ import 'widgets/remove_home_parish_dialog.dart';
 import 'utils/app_version.dart';
 import 'services/feedback_client.dart';
 import 'services/diocese_boundary.dart';
+import 'utils/christmas.dart';
+import 'widgets/christmas_plan_card.dart';
 
 // kDevLocation now lives in services/location_service.dart, alongside the
 // logic that honours it.
@@ -1387,6 +1389,9 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                   ),
                   const SizedBox(height: 30),
 
+                  // Advent only, once enough parishes have posted.
+                  ..._buildChristmasPlans(),
+
                   // Looking For Section. "Plan ahead" rides on its heading:
                   // the same question as the three buttons below, for
                   // another day or place.
@@ -1705,6 +1710,108 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       );
     }
     return Row(children: [Expanded(child: heading), plan]);
+  }
+
+  /// "Make your Christmas plans": through Advent, once at least
+  /// [kChristmasPlannerMinParishes] parishes have posted Christmas Masses —
+  /// before that the planner would mostly answer "not posted yet".
+  List<Widget> _buildChristmasPlans() {
+    final year = currentChristmasSeasonYear();
+    if (year == null) return const [];
+    final posted = parishesWithChristmasMasses(_parishes, year);
+    if (posted < kChristmasPlannerMinParishes) return const [];
+    final accent = goldTextAccentFor(isDark: _isDark);
+    // At large text the icon costs the title its width; drop it, as the
+    // greeting card does.
+    final showIcon = !context.prefersStackedLayout;
+    return [
+      Container(
+        decoration: BoxDecoration(
+          color: _cardColor,
+          borderRadius: BorderRadius.circular(16),
+          border: cardBorderFor(isDark: _isDark),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: 0.06),
+              blurRadius: 15,
+              offset: const Offset(0, 4),
+            ),
+          ],
+        ),
+        child: Material(
+          type: MaterialType.transparency,
+          child: InkWell(
+            onTap: () => _showChristmasPlanner(year),
+            borderRadius: BorderRadius.circular(16),
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Row(
+                children: [
+                  if (showIcon) ...[
+                    Container(
+                      padding: const EdgeInsets.all(10),
+                      decoration: BoxDecoration(
+                        color: accent.withValues(alpha: 0.12),
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: Icon(Icons.star_rounded, color: accent, size: 26),
+                    ),
+                    const SizedBox(width: 14),
+                  ],
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text('Make your Christmas plans',
+                            style: AppText.titleLarge(color: _textColor)),
+                        const SizedBox(height: 2),
+                        Text(
+                          '$posted parishes have posted so far',
+                          style: AppText.caption(color: _subtextColor),
+                        ),
+                      ],
+                    ),
+                  ),
+                  Icon(Icons.chevron_right, color: accent),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+      const SizedBox(height: 30),
+    ];
+  }
+
+  /// The Christmas planner, in a sheet like "Plan ahead". Opening a parish
+  /// closes the sheet first, so Back lands on Home.
+  void _showChristmasPlanner(int year) {
+    _searchFocusNode.unfocus();
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: _isDark ? kCardColorDark : kCardColor,
+      isScrollControlled: true,
+      useSafeArea: true,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (sheetContext) => Padding(
+        // The place word is a text field: keep it above the keyboard.
+        padding: EdgeInsets.only(
+            bottom: MediaQuery.viewInsetsOf(sheetContext).bottom),
+        child: SingleChildScrollView(
+          child: ChristmasPlanCard(
+            parishes: _parishes,
+            userLocation: _userLocation,
+            year: year,
+            onOpenParish: (p) {
+              Navigator.pop(sheetContext);
+              _pushPage(ParishDetailPage(parish: p));
+            },
+          ),
+        ),
+      ),
+    );
   }
 
   /// The planner sentence in a sheet over Home. Leaving it — to a parish or
