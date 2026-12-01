@@ -37,8 +37,9 @@ main.dart (ParishFinderApp)
             │                    ├── "Looking for" quick filters → FilteredParishListPage → ParishDetailPage
             │                    ├── "Plan ahead" (on the Looking-for heading) → planner sheet
             │                    │     (PlanVisitCard) → ParishDetailPage, or "See all" → FilteredParishListPage
-            │                    ├── "Make your Christmas plans" (Advent only) → sheet
-            │                    │     (ChristmasPlanCard) → ParishDetailPage
+            │                    ├── "Christmas" (a fourth Looking-for button, Advent only)
+            │                    │     → ChristmasPlannerPage → ParishDetailPage (opened on
+            │                    │     its Christmas Schedule)
             │                    ├── nearby / next-mass tiles → ParishDetailPage
             │                    └── liturgical day tile
             ├── Map tab      → FindParishNearMePage (inTab) → ParishDetailPage
@@ -64,9 +65,9 @@ primary entry point — HomePage has inline search.
 | `lib/widgets/plan_words.dart` | `MenuWord` / `PlaceWord`: the tappable-word controls shared by the planner sheet and the list filter panel |
 | `lib/widgets/plan_visit_card.dart` | The "Show me … near …" planner sentence and its results (shown in a sheet from Home) |
 | `lib/utils/map_clustering.dart` | `clusterByScreenDistance`: merges map pins closer than a radius into count bubbles |
-| `lib/utils/christmas.dart` | Christmas: which dated Masses are Christmas (Dec 24 from noon, Dec 25), Eve / night / Day grouping, the Advent season window, the planner query, and the Dec 25 displacement rule |
-| `lib/widgets/christmas_schedule_card.dart` | The parish page's "Christmas Masses" card (Advent only; "not posted yet" until the parish posts) |
-| `lib/widgets/christmas_plan_card.dart` | "Show me [Christmas Eve] near [here]" — the Christmas planner sheet from Home |
+| `lib/utils/christmas.dart` | Christmas: which dated Masses are Christmas (Dec 24 from noon, Dec 25), Eve / Midnight / Morning grouping, Advent confessions, the Advent season window, the planner query, and the Dec 25 displacement rule |
+| `lib/widgets/christmas_schedule_card.dart` | The parish page's "Christmas Schedule" card (Masses + Advent confessions; Advent only, near the bottom) and `ChristmasScheduleLink`, the pointer to it under the next-Mass banner |
+| `lib/widgets/place_picker_sheet.dart` | `showPlacePicker`: a full-height "Near me" / city / ZIP search, from our own parish data (used by the Christmas planner) |
 
 ### Pages
 
@@ -76,6 +77,7 @@ primary entry point — HomePage has inline search.
 | `lib/pages/filtered_parish_list_page.dart` | Mass/Confession/Adoration lists. Sort tabs + a Filter pill on one row; the pill opens a day / time / near-[place] panel. While a filter is set the tabs grey out and results go nearest first (`_effectiveSort`) |
 | `lib/pages/find_parish_near_me_page.dart` | OSM map (Map tab): every parish, clustered when zoomed out; the carousel lists what's in view and re-lists after each pan/zoom settles |
 | `lib/pages/research_parish_page.dart` | Standalone search UI (debounced; name/city/zip) |
+| `lib/pages/christmas_planner_page.dart` | Full-screen Christmas planner: three big buttons (Christmas Eve / Midnight Mass / Christmas Morning — names only, no dates or counts; on Dec 25 only Christmas Morning, past Masses still listed), a place row opening `showPlacePicker`, then each posted parish's times nearest first, with "Show parishes farther away" |
 
 ### Data Flow
 
@@ -158,20 +160,34 @@ multiple worship sites gets one record each; `parish_id` is the identity, not
   ("First Friday only", "(September–May)"), not reasons — none of the 34 had a
   real one.
 - **Christmas** (`lib/utils/christmas.dart`, added 2026-11-24): a parish's
-  Christmas schedule is its dated Masses on Dec 24 (from noon) and Dec 25.
-  Through Advent they get their own card on the parish page and a planner on
-  Home (shown once `kChristmasPlannerMinParishes` = 10 parishes have posted);
-  the Mass card's 21-day "upcoming" list leaves them out. A `00:00` dated
-  Dec 25 is **Christmas night**, not Christmas Day. `displacedOn` on
+  Christmas schedule is its dated Masses on Dec 24 (from noon) and Dec 25,
+  grouped **Christmas Eve** (Dec 24, 12:00–20:59), **Midnight Mass** (Dec 24
+  from 21:00 through Dec 25 03:59 — what everyone calls it whether it starts
+  at 10 or 12, so a `00:00` dated Dec 25 is here, not on Christmas morning)
+  and **Christmas Morning** (Dec 25 from 04:00). Through Advent the parish
+  page shows a "Christmas Schedule" card below the standing schedules, with a
+  `ChristmasScheduleLink` under the next-Mass banner that scrolls to it, and
+  Home's Looking-for row gains a fourth "Christmas" button (once
+  `kChristmasPlannerMinParishes` = 10 parishes have posted; four across when
+  the longest label measures into a quarter, else two rows of two). On Dec 24–25
+  Home's hero card reads "Merry Christmas! Find a Christmas Mass!" (opening
+  the planner, or the Mass list below the threshold), and on Dec 31–Jan 1
+  "Happy New Year!", all day, over the usual weekday suggestion. The Mass
+  card's 21-day "upcoming" list leaves Christmas Masses out. The card also
+  lists **Advent confessions** (`adventConfessions`): dated confession
+  entries from today through Dec 24, plus undated ones whose note marks them
+  as seasonal ("Advent schedule (Dec 2, 9, 16, 23)") — a confession entry's
+  date travels as `mass_date`, the key every entry kind is parsed with.
+  `displacedOn` on
   `ScheduleEntry` (set by `displaceWeeklyOnChristmas` in `Parish.fromJson`,
   never by the exporter) makes a weekly Mass not occur on Dec 25 when the
-  parish has a dated Christmas *Day* Mass (≥ 04:00), so the next-Mass banner,
+  parish has a dated Christmas *morning* Mass (≥ 04:00), so the next-Mass banner,
   lists and planner don't offer Friday's 8:30 on Christmas. It goes through
   `occursOn`, and `nextOccurrence` scans day by day for any entry carrying it.
   Relies on bulletin-v2 **v2.5.42**: dated Masses carried forward between
   bulletins, and a Christmas Mass never dropped as a restatement of a weekly
   one. `isChristmasMass` mirrors the scraper's `_is_christmas_mass` — change
-  both together.
+  both together (the Eve / Midnight / Morning split is the app's alone).
 - `anchoredWeek` on `ScheduleEntry` — from `anchored_week` (`{weekday,
   weeks_of_month, offset_days}`): "the Thursday before the First Friday". Live
   on 6 confession entries since 2026-09-19. `occursOn` steps back to the anchor
@@ -287,9 +303,10 @@ const LatLng? kDevLocation = kDebugMode
 - In release builds: uses real GPS
 - To test with different locations: change the coordinates
 - To test real GPS in debug: **`--dart-define=REAL_GPS=1`** (no code edit)
-- To preview the Christmas card/planner out of season:
+- To preview the Christmas Schedule card/planner out of season:
   **`--dart-define=CHRISTMAS_NOW=2026-12-12`** (debug only; moves only the
-  season decision, not schedules or countdowns)
+  season decision and Home's holiday greeting — `2026-12-24` shows it — not
+  schedules or countdowns)
 
 That flag exists for the **iOS Simulator**, which only ever runs debug builds
 (`IOSSimulator.supportsRuntimeMode` accepts `BuildMode.debug` alone) — without

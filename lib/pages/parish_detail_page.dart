@@ -27,7 +27,13 @@ class ParishDetailPage extends StatefulWidget {
   /// scrolls to and briefly highlights the matching schedule card on open.
   final ParishFilter? focus;
 
-  const ParishDetailPage({super.key, required this.parish, this.focus});
+  /// Arriving from the Christmas planner: open on the Christmas Schedule
+  /// card, as [focus] does for the others. Ignored out of season, when there
+  /// is no such card.
+  final bool focusChristmas;
+
+  const ParishDetailPage(
+      {super.key, required this.parish, this.focus, this.focusChristmas = false});
 
   @override
   State<ParishDetailPage> createState() => _ParishDetailPageState();
@@ -37,9 +43,13 @@ class _ParishDetailPageState extends State<ParishDetailPage> {
   final _massKey = GlobalKey();
   final _confKey = GlobalKey();
   final _adoreKey = GlobalKey();
+  final _christmasKey = GlobalKey();
 
-  /// Which schedule card is currently highlighted (briefly, after auto-focus).
-  ParishFilter? _highlight;
+  /// Which card is currently highlighted (briefly, after auto-focus): a
+  /// [ParishFilter], or [_christmasFocus].
+  Object? _highlight;
+
+  static const _christmasFocus = 'christmas';
 
   @override
   void initState() {
@@ -52,27 +62,37 @@ class _ParishDetailPageState extends State<ParishDetailPage> {
   /// On open, if we arrived with a focus, scroll the matching card into view and
   /// pulse a highlight so the user lands on what they searched for.
   void _scheduleAutoFocus() {
-    final focus = widget.focus;
-    final key = _keyForFilter(focus);
-    if (key == null) return;
+    final Object? focus =
+        widget.focusChristmas ? _christmasFocus : widget.focus;
+    final key = widget.focusChristmas
+        ? _christmasKey
+        : _keyForFilter(widget.focus);
+    if (key == null || focus == null) return;
 
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       // Let the header artwork settle before scrolling.
       await Future.delayed(const Duration(milliseconds: 350));
-      final ctx = key.currentContext;
-      if (!mounted || ctx == null || !ctx.mounted) return;
-      await Scrollable.ensureVisible(
-        ctx,
-        duration: const Duration(milliseconds: 500),
-        curve: Curves.easeOutCubic,
-        alignment: 0.08,
-      );
       if (!mounted) return;
-      setState(() => _highlight = focus);
-      await Future.delayed(const Duration(milliseconds: 2500));
-      if (!mounted) return;
-      setState(() => _highlight = null);
+      await _scrollToAndPulse(key, focus);
     });
+  }
+
+  /// Scroll [key]'s card into view and pulse its highlight. Used on open, and
+  /// by the Christmas link under the next-Mass banner.
+  Future<void> _scrollToAndPulse(GlobalKey key, Object which) async {
+    final ctx = key.currentContext;
+    if (ctx == null || !ctx.mounted) return;
+    await Scrollable.ensureVisible(
+      ctx,
+      duration: const Duration(milliseconds: 500),
+      curve: Curves.easeOutCubic,
+      alignment: 0.08,
+    );
+    if (!mounted) return;
+    setState(() => _highlight = which);
+    await Future.delayed(const Duration(milliseconds: 2500));
+    if (!mounted || _highlight != which) return;
+    setState(() => _highlight = null);
   }
 
   GlobalKey? _keyForFilter(ParishFilter? filter) {
@@ -102,7 +122,7 @@ class _ParishDetailPageState extends State<ParishDetailPage> {
 
   /// Attaches a [GlobalKey] (scroll target) and a brief highlight ring to a
   /// schedule card when it's the focused one.
-  Widget _focusWrap(ParishFilter which, GlobalKey key, Widget child) {
+  Widget _focusWrap(Object which, GlobalKey key, Widget child) {
     final highlighted = _highlight == which;
     final accent = primaryAccentFor(isDark: themeNotifier.isDarkMode);
     return AnimatedContainer(
@@ -373,6 +393,7 @@ class _ParishDetailPageState extends State<ParishDetailPage> {
     // so reds don't disappear into the black.
     final primaryAccent = primaryAccentFor(isDark: isDark);
     final secondaryAccent = isDark ? primaryAccent : kSecondaryColor;
+    final christmasYear = currentChristmasSeasonYear();
 
     return Scaffold(
       backgroundColor: backgroundColor,
@@ -460,21 +481,19 @@ class _ParishDetailPageState extends State<ParishDetailPage> {
                     const SizedBox(height: 16),
                   ],
 
-                  // Christmas Masses, through Advent: their own card, above
-                  // the standing schedule rather than folded into it.
-                  if (currentChristmasSeasonYear() case final int year)
-                    ...[
-                    ChristmasScheduleCard(
-                      masses: christmasMasses(parish, year),
-                      year: year,
+                  // Through Advent: the Christmas Schedule sits near the
+                  // bottom, below the standing schedule; this says it's there
+                  // and takes you to it.
+                  if (christmasYear != null) ...[
+                    ChristmasScheduleLink(
+                      masses: christmasMasses(parish, christmasYear),
+                      confessions: adventConfessions(
+                          parish, christmasYear, DateTime.now()),
                       accent: goldTextAccentFor(isDark: isDark),
-                      cardColor: cardColor,
                       textColor: textColor,
                       subtextColor: subtextColor,
-                      isDark: isDark,
-                      onOpenBulletin: (parish.bulletinUrl ?? '').isNotEmpty
-                          ? _launchBulletin
-                          : null,
+                      onTap: () =>
+                          _scrollToAndPulse(_christmasKey, _christmasFocus),
                     ),
                     const SizedBox(height: 16),
                   ],
@@ -571,6 +590,32 @@ class _ParishDetailPageState extends State<ParishDetailPage> {
                     ),
                   if (parish.hasAdoration)
                     const SizedBox(height: 16),
+
+                  // Christmas Schedule, through Advent: Christmas Masses and
+                  // the extra Advent confessions, after the standing schedule
+                  // rather than folded into it.
+                  if (christmasYear != null) ...[
+                    _focusWrap(
+                      _christmasFocus,
+                      _christmasKey,
+                      ChristmasScheduleCard(
+                        masses: christmasMasses(parish, christmasYear),
+                        confessions: adventConfessions(
+                            parish, christmasYear, DateTime.now()),
+                        year: christmasYear,
+                        accent: goldTextAccentFor(isDark: isDark),
+                        confessionAccent: violetAccentFor(isDark: isDark),
+                        cardColor: cardColor,
+                        textColor: textColor,
+                        subtextColor: subtextColor,
+                        isDark: isDark,
+                        onOpenBulletin: (parish.bulletinUrl ?? '').isNotEmpty
+                            ? _launchBulletin
+                            : null,
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                  ],
 
                   // Events Summary Card
                   if (parish.eventsSummary != null && parish.eventsSummary!.isNotEmpty)

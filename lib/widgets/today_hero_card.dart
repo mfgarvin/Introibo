@@ -3,9 +3,13 @@ import '../pages/filtered_parish_list_page.dart';
 import '../theme/app_text.dart';
 import '../utils/layout_scale.dart';
 import '../main.dart' show goldTextAccentFor, kConfessionViolet;
+import '../utils/christmas.dart' show christmasNow;
+import 'custom_icons.dart';
 
 /// What kind of schedule a hero suggestion is pointing the user toward.
-enum HeroIntent { mass, confession, adoration }
+/// [christmas] is the Christmas planner where Home offers one, else the Mass
+/// list.
+enum HeroIntent { mass, confession, adoration, christmas }
 
 /// A day-aware suggestion card that adapts its message and CTA to the
 /// current weekday and time of day. Calls [onSelect] with the matching
@@ -15,17 +19,23 @@ class TodayHeroCard extends StatelessWidget {
   final Color accentColor;
   final bool isDark;
 
+  /// The time to suggest for. Null in production: the real clock, with the
+  /// holiday greetings read off [christmasNow] so that the
+  /// `CHRISTMAS_NOW` preview flag shows them too.
+  final DateTime? now;
+
   const TodayHeroCard({
     super.key,
     required this.onSelect,
     required this.accentColor,
     required this.isDark,
+    this.now,
   });
 
   @override
   Widget build(BuildContext context) {
-    final now = DateTime.now();
-    final suggestion = _suggestionFor(now);
+    final suggestion = _holidayFor(now ?? christmasNow()) ??
+        _suggestionFor(now ?? DateTime.now());
     final tint = _accentForIntent(suggestion.intent) ?? accentColor;
 
     return Material(
@@ -66,7 +76,7 @@ class TodayHeroCard extends StatelessWidget {
                     color: Colors.white.withValues(alpha: 0.18),
                     borderRadius: BorderRadius.circular(14),
                   ),
-                  child: Icon(suggestion.icon, color: Colors.white, size: 24),
+                  child: suggestion.icon,
                 ),
                 const SizedBox(width: 16),
               ],
@@ -76,7 +86,8 @@ class TodayHeroCard extends StatelessWidget {
                   children: [
                     Text(
                       suggestion.kicker,
-                      style: AppText.kicker(color: Colors.white.withValues(alpha: 0.85)),
+                      style: AppText.kicker(
+                          color: Colors.white.withValues(alpha: 0.85)),
                     ),
                     const SizedBox(height: 4),
                     Text(
@@ -87,18 +98,49 @@ class TodayHeroCard extends StatelessWidget {
                       const SizedBox(height: 2),
                       Text(
                         suggestion.subline!,
-                        style: AppText.caption(color: Colors.white.withValues(alpha: 0.8)),
+                        style: AppText.caption(
+                            color: Colors.white.withValues(alpha: 0.8)),
                       ),
                     ],
                   ],
                 ),
               ),
-              const Icon(Icons.arrow_forward_ios, color: Colors.white, size: 14),
+              const Icon(Icons.arrow_forward_ios,
+                  color: Colors.white, size: 14),
             ],
           ),
         ),
       ),
     );
+  }
+
+  static Widget _icon(IconData icon) =>
+      Icon(icon, color: Colors.white, size: 24);
+
+  /// Christmas Eve and Day, then New Year's Eve and Day, take the card over
+  /// for the whole day, whatever the weekday or hour: the greeting is the
+  /// point, and on those days the question is which Mass, not whether.
+  static _Suggestion? _holidayFor(DateTime now) {
+    final (month, day) = (now.month, now.day);
+    if (month == 12 && (day == 24 || day == 25)) {
+      return _Suggestion(
+        kicker: day == 24 ? 'CHRISTMAS EVE' : 'CHRISTMAS DAY',
+        headline: 'Merry Christmas!',
+        subline: 'Find a Christmas Mass!',
+        icon: CustomIcon.christmasTree(color: Colors.white, size: 24),
+        intent: HeroIntent.christmas,
+      );
+    }
+    if ((month == 12 && day == 31) || (month == 1 && day == 1)) {
+      return _Suggestion(
+        kicker: day == 31 ? "NEW YEAR'S EVE" : "NEW YEAR'S DAY",
+        headline: 'Happy New Year!',
+        subline: 'Start the year off properly with Mass',
+        icon: _icon(Icons.auto_awesome),
+        intent: HeroIntent.mass,
+      );
+    }
+    return null;
   }
 
   _Suggestion _suggestionFor(DateTime now) {
@@ -112,7 +154,7 @@ class TodayHeroCard extends StatelessWidget {
         kicker: 'SUNDAY',
         headline: 'Find a Mass today',
         subline: 'Sunday Mass times nearby',
-        icon: Icons.church,
+        icon: _icon(Icons.church),
         intent: HeroIntent.mass,
       );
     }
@@ -122,7 +164,7 @@ class TodayHeroCard extends StatelessWidget {
         kicker: 'SUNDAY EVENING',
         headline: 'A quiet hour of adoration',
         subline: 'Find a chapel for evening prayer',
-        icon: Icons.brightness_2_outlined,
+        icon: _icon(Icons.brightness_2_outlined),
         intent: HeroIntent.adoration,
       );
     }
@@ -132,7 +174,7 @@ class TodayHeroCard extends StatelessWidget {
         kicker: 'TONIGHT',
         headline: 'Vigil Mass tonight',
         subline: 'See Saturday vigil schedules',
-        icon: Icons.nights_stay,
+        icon: _icon(Icons.nights_stay),
         intent: HeroIntent.mass,
       );
     }
@@ -142,7 +184,7 @@ class TodayHeroCard extends StatelessWidget {
         kicker: 'SATURDAY',
         headline: 'Confessions this morning',
         subline: 'Many parishes hear confessions before vigil',
-        icon: Icons.self_improvement,
+        icon: _icon(Icons.self_improvement),
         intent: HeroIntent.confession,
       );
     }
@@ -152,7 +194,7 @@ class TodayHeroCard extends StatelessWidget {
         kicker: 'FRIDAY',
         headline: 'Confession this week',
         subline: 'Find a parish offering reconciliation',
-        icon: Icons.self_improvement,
+        icon: _icon(Icons.self_improvement),
         intent: HeroIntent.confession,
       );
     }
@@ -162,7 +204,7 @@ class TodayHeroCard extends StatelessWidget {
         kicker: dayName.toUpperCase(),
         headline: 'Daily Mass this morning',
         subline: 'Weekday Mass times nearby',
-        icon: Icons.wb_sunny_outlined,
+        icon: _icon(Icons.wb_sunny_outlined),
         intent: HeroIntent.mass,
       );
     }
@@ -172,7 +214,7 @@ class TodayHeroCard extends StatelessWidget {
         kicker: 'TONIGHT',
         headline: 'A quiet hour of adoration',
         subline: 'Find a chapel for evening prayer',
-        icon: Icons.brightness_2_outlined,
+        icon: _icon(Icons.brightness_2_outlined),
         intent: HeroIntent.adoration,
       );
     }
@@ -181,7 +223,7 @@ class TodayHeroCard extends StatelessWidget {
       kicker: dayName.toUpperCase(),
       headline: 'Find Mass times today',
       subline: 'Browse parishes near you',
-      icon: Icons.access_time,
+      icon: _icon(Icons.access_time),
       intent: HeroIntent.mass,
     );
   }
@@ -191,7 +233,7 @@ class TodayHeroCard extends StatelessWidget {
   /// bronze-gold so white text on the gradient stays ≥4.5:1 contrast.
   Color? _accentForIntent(HeroIntent intent) {
     switch (intent) {
-      case HeroIntent.mass:
+      case HeroIntent.mass || HeroIntent.christmas:
         return null; // use caller accent (oxblood / candlelight)
       case HeroIntent.confession:
         // Stays the deep violet in both themes: this tints a gradient that
@@ -204,7 +246,15 @@ class TodayHeroCard extends StatelessWidget {
   }
 
   String _dayName(int weekday) {
-    const names = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+    const names = [
+      'Monday',
+      'Tuesday',
+      'Wednesday',
+      'Thursday',
+      'Friday',
+      'Saturday',
+      'Sunday'
+    ];
     return names[weekday - 1];
   }
 }
@@ -213,7 +263,7 @@ class _Suggestion {
   final String kicker;
   final String headline;
   final String? subline;
-  final IconData icon;
+  final Widget icon;
   final HeroIntent intent;
 
   _Suggestion({
@@ -228,7 +278,7 @@ class _Suggestion {
 /// Maps a hero intent to the matching [ParishFilter] for routing.
 ParishFilter parishFilterForIntent(HeroIntent intent) {
   switch (intent) {
-    case HeroIntent.mass:
+    case HeroIntent.mass || HeroIntent.christmas:
       return ParishFilter.massTimes;
     case HeroIntent.confession:
       return ParishFilter.confession;

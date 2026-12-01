@@ -38,6 +38,16 @@ class CustomIcon extends StatelessWidget {
     );
   }
 
+  /// Christmas tree, star on top — the Christmas Masses button, card and
+  /// link. Not a bare star: the parish page's star already means "home parish".
+  factory CustomIcon.christmasTree({Color? color, double? size}) {
+    return CustomIcon(
+      assetPath: 'assets/icons/christmas_tree.svg',
+      color: color,
+      size: size,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return SvgPicture.asset(

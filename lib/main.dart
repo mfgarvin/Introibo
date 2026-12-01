@@ -31,7 +31,7 @@ import 'utils/app_version.dart';
 import 'services/feedback_client.dart';
 import 'services/diocese_boundary.dart';
 import 'utils/christmas.dart';
-import 'widgets/christmas_plan_card.dart';
+import 'pages/christmas_planner_page.dart';
 
 // kDevLocation now lives in services/location_service.dart, alongside the
 // logic that honours it.
@@ -81,16 +81,25 @@ Future<void> main() async {
 // Palette: warm parchment + oxblood + gold (light); true black + candlelight (dark)
 const Color kBackgroundColor = Color(0xFFFAF6EE); // warm cream parchment
 const Color kBackgroundColorDark = Color(0xFF000000); // true black for OLED
-const Color kPrimaryColor = Color(0xFF8C1F1F); // deep oxblood — dominant light accent
-const Color kSecondaryColor = Color(0xFF4A2828); // deep plum — secondary / headings
-const Color kAccentGold = Color(0xFFC9A227); // rich gold — ornament/icons only (fails AA as text on cream)
-const Color kAccentGoldDeep = Color(0xFF8C5A14); // deep bronze-gold — text-safe on cream (~5.2:1 on parchment)
-const Color kAccentCandlelight = Color(0xFFD4A24A); // candlelight gold — dominant dark accent
-const Color kCardColor = Color(0xFFFFFCF4); // warm card surface (very subtle warm white)
+const Color kPrimaryColor =
+    Color(0xFF8C1F1F); // deep oxblood — dominant light accent
+const Color kSecondaryColor =
+    Color(0xFF4A2828); // deep plum — secondary / headings
+const Color kAccentGold = Color(
+    0xFFC9A227); // rich gold — ornament/icons only (fails AA as text on cream)
+const Color kAccentGoldDeep = Color(
+    0xFF8C5A14); // deep bronze-gold — text-safe on cream (~5.2:1 on parchment)
+const Color kAccentCandlelight =
+    Color(0xFFD4A24A); // candlelight gold — dominant dark accent
+const Color kCardColor =
+    Color(0xFFFFFCF4); // warm card surface (very subtle warm white)
 const Color kCardColorDark = Color(0xFF14100F); // warm-toned near-black card
-const Color kCardBorderDark = Color(0xFF423833); // hairline edge for cards on OLED black
-const Color kConfessionViolet = Color(0xFF5E3370); // penitential violet — background use
-const Color kConfessionVioletLight = Color(0xFFC0A0DC); // lifted violet — text/icon on black
+const Color kCardBorderDark =
+    Color(0xFF423833); // hairline edge for cards on OLED black
+const Color kConfessionViolet =
+    Color(0xFF5E3370); // penitential violet — background use
+const Color kConfessionVioletLight =
+    Color(0xFFC0A0DC); // lifted violet — text/icon on black
 // Semantic hues. Material's stock swatches were authored against a white app
 // bar and hold up against neither ground here — `Colors.purple` is 3.0:1 on the
 // dark card, `Colors.orange` 2.1:1 on cream. Each of these deepens for
@@ -199,14 +208,14 @@ class ThemeNotifier extends ChangeNotifier with WidgetsBindingObserver {
   /// first frame is already in the right theme and there's no light flash.
   Future<void> init() async {
     WidgetsBinding.instance.addObserver(this);
-    _platformIsDark = PlatformDispatcher.instance.platformBrightness ==
-        Brightness.dark;
+    _platformIsDark =
+        PlatformDispatcher.instance.platformBrightness == Brightness.dark;
 
     final prefs = await SharedPreferences.getInstance();
     final saved = prefs.getString(_choiceKey);
     if (saved != null) {
-      _choice = ThemeChoice.values.firstWhere((c) => c.name == saved,
-          orElse: () => ThemeChoice.light);
+      _choice = ThemeChoice.values
+          .firstWhere((c) => c.name == saved, orElse: () => ThemeChoice.light);
     } else {
       // Migration: someone who toggled the old switch made an explicit
       // choice, and it would be rude to override it with the phone's
@@ -224,8 +233,8 @@ class ThemeNotifier extends ChangeNotifier with WidgetsBindingObserver {
   /// following it, but the field is cheap to keep current either way.
   @override
   void didChangePlatformBrightness() {
-    final isDark = PlatformDispatcher.instance.platformBrightness ==
-        Brightness.dark;
+    final isDark =
+        PlatformDispatcher.instance.platformBrightness == Brightness.dark;
     if (isDark == _platformIsDark) return;
     _platformIsDark = isDark;
     if (_choice == ThemeChoice.system) notifyListeners();
@@ -894,7 +903,8 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                             height: 20,
                             child: CircularProgressIndicator(
                               strokeWidth: 2,
-                              valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
+                              valueColor:
+                                  AlwaysStoppedAnimation<Color>(Colors.white),
                             ),
                           )
                         : const Icon(Icons.refresh),
@@ -988,7 +998,8 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     _applyFix(fix);
   }
 
-  double _calculateDistance(double lat1, double lon1, double lat2, double lon2) {
+  double _calculateDistance(
+      double lat1, double lon1, double lat2, double lon2) {
     // Haversine formula for distance in miles
     const double earthRadiusMiles = 3958.8;
     final double dLat = _toRadians(lat2 - lat1);
@@ -1023,8 +1034,9 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     parishesWithDistance.sort((a, b) => a.value.compareTo(b.value));
 
     // Nearest parish distance tells us whether the user is in a supported area.
-    final nearestMiles =
-        parishesWithDistance.isEmpty ? double.infinity : parishesWithDistance.first.value;
+    final nearestMiles = parishesWithDistance.isEmpty
+        ? double.infinity
+        : parishesWithDistance.first.value;
 
     // County boundaries, not mileage: dioceses abut each other, so "how far is
     // the nearest parish" answers a different question than "whose diocese is
@@ -1032,7 +1044,8 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     final insideDiocese = dioceseBoundary.contains(_userLocation!);
 
     setState(() {
-      _nearbyParishes = parishesWithDistance.take(10).map((e) => e.key).toList();
+      _nearbyParishes =
+          parishesWithDistance.take(10).map((e) => e.key).toList();
       _outsideCoverage = insideDiocese == null
           ? nearestMiles > kSupportedRadiusMiles
           : !insideDiocese;
@@ -1179,8 +1192,8 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     if (!parishService.isUsingCachedData) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('Parish times are up to date.',
-              style: GoogleFonts.inter()),
+          content:
+              Text('Parish times are up to date.', style: GoogleFonts.inter()),
         ),
       );
     }
@@ -1200,8 +1213,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
         _searchResults.clear();
       } else {
         // Ranked, so the 5 we keep are the 5 likeliest.
-        _searchResults =
-            searchParishes(_parishes, query).take(5).toList();
+        _searchResults = searchParishes(_parishes, query).take(5).toList();
       }
     });
     // The list grows downward as matches arrive, so re-check the reveal: a
@@ -1239,7 +1251,8 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
 
   // Theme-aware color getters
   bool get _isDark => themeNotifier.isDarkMode;
-  Color get _backgroundColor => _isDark ? kBackgroundColorDark : kBackgroundColor;
+  Color get _backgroundColor =>
+      _isDark ? kBackgroundColorDark : kBackgroundColor;
   Color get _cardColor => _isDark ? kCardColorDark : kCardColor;
   Color get _textColor => _isDark ? Colors.white : Colors.black87;
   Color get _subtextColor => _isDark ? Colors.white70 : Colors.black54;
@@ -1307,7 +1320,8 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                             value: 'settings',
                             child: Row(
                               children: [
-                                const Icon(Icons.settings_outlined, color: kPrimaryColor, size: 20),
+                                const Icon(Icons.settings_outlined,
+                                    color: kPrimaryColor, size: 20),
                                 const SizedBox(width: 12),
                                 Text('Settings', style: GoogleFonts.inter()),
                               ],
@@ -1317,7 +1331,8 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                             value: 'feedback',
                             child: Row(
                               children: [
-                                const Icon(Icons.feedback_outlined, color: kPrimaryColor, size: 20),
+                                const Icon(Icons.feedback_outlined,
+                                    color: kPrimaryColor, size: 20),
                                 const SizedBox(width: 12),
                                 Text('Feedback', style: GoogleFonts.inter()),
                               ],
@@ -1327,7 +1342,8 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                             value: 'about',
                             child: Row(
                               children: [
-                                const Icon(Icons.info_outline, color: kPrimaryColor, size: 20),
+                                const Icon(Icons.info_outline,
+                                    color: kPrimaryColor, size: 20),
                                 const SizedBox(width: 12),
                                 Text('About', style: GoogleFonts.inter()),
                               ],
@@ -1368,16 +1384,32 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                     isDark: _isDark,
                     accentColor: primaryAccentFor(isDark: _isDark),
                     onSelect: (intent) {
+                      // "Find a Christmas Mass" opens the planner whenever
+                      // Home offers it, else the Mass list.
+                      final christmasYear = _christmasPlannerYear;
+                      if (intent == HeroIntent.christmas &&
+                          christmasYear != null) {
+                        _pushPage(ChristmasPlannerPage(
+                          parishes: _parishes,
+                          userLocation: _userLocation,
+                          year: christmasYear,
+                        ));
+                        return;
+                      }
                       final filter = parishFilterForIntent(intent);
                       final title = switch (intent) {
-                        HeroIntent.mass => 'Mass Times',
+                        HeroIntent.mass || HeroIntent.christmas => 'Mass Times',
                         HeroIntent.confession => 'Confession',
                         HeroIntent.adoration => 'Adoration',
                       };
                       final accent = switch (intent) {
-                        HeroIntent.mass => primaryAccentFor(isDark: _isDark),
-                        HeroIntent.confession => violetAccentFor(isDark: _isDark),
-                        HeroIntent.adoration => goldTextAccentFor(isDark: _isDark),
+                        HeroIntent.mass ||
+                        HeroIntent.christmas =>
+                          primaryAccentFor(isDark: _isDark),
+                        HeroIntent.confession =>
+                          violetAccentFor(isDark: _isDark),
+                        HeroIntent.adoration =>
+                          goldTextAccentFor(isDark: _isDark),
                       };
                       _pushPage(FilteredParishListPage(
                         filter: filter,
@@ -1388,9 +1420,6 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                     },
                   ),
                   const SizedBox(height: 30),
-
-                  // Advent only, once enough parishes have posted.
-                  ..._buildChristmasPlans(),
 
                   // Looking For Section. "Plan ahead" rides on its heading:
                   // the same question as the three buttons below, for
@@ -1449,7 +1478,8 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                               _getUserLocation();
                             },
                             style: TextButton.styleFrom(
-                              padding: const EdgeInsets.symmetric(horizontal: 8),
+                              padding:
+                                  const EdgeInsets.symmetric(horizontal: 8),
                               minimumSize: Size.zero,
                               tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                             ),
@@ -1639,7 +1669,9 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
             ),
           ),
         // No results message
-        if (_showResults && _searchResults.isEmpty && _searchController.text.isNotEmpty)
+        if (_showResults &&
+            _searchResults.isEmpty &&
+            _searchController.text.isNotEmpty)
           Container(
             margin: const EdgeInsets.only(top: 8),
             padding: const EdgeInsets.all(16),
@@ -1712,108 +1744,6 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     return Row(children: [Expanded(child: heading), plan]);
   }
 
-  /// "Make your Christmas plans": through Advent, once at least
-  /// [kChristmasPlannerMinParishes] parishes have posted Christmas Masses —
-  /// before that the planner would mostly answer "not posted yet".
-  List<Widget> _buildChristmasPlans() {
-    final year = currentChristmasSeasonYear();
-    if (year == null) return const [];
-    final posted = parishesWithChristmasMasses(_parishes, year);
-    if (posted < kChristmasPlannerMinParishes) return const [];
-    final accent = goldTextAccentFor(isDark: _isDark);
-    // At large text the icon costs the title its width; drop it, as the
-    // greeting card does.
-    final showIcon = !context.prefersStackedLayout;
-    return [
-      Container(
-        decoration: BoxDecoration(
-          color: _cardColor,
-          borderRadius: BorderRadius.circular(16),
-          border: cardBorderFor(isDark: _isDark),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withValues(alpha: 0.06),
-              blurRadius: 15,
-              offset: const Offset(0, 4),
-            ),
-          ],
-        ),
-        child: Material(
-          type: MaterialType.transparency,
-          child: InkWell(
-            onTap: () => _showChristmasPlanner(year),
-            borderRadius: BorderRadius.circular(16),
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Row(
-                children: [
-                  if (showIcon) ...[
-                    Container(
-                      padding: const EdgeInsets.all(10),
-                      decoration: BoxDecoration(
-                        color: accent.withValues(alpha: 0.12),
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      child: Icon(Icons.star_rounded, color: accent, size: 26),
-                    ),
-                    const SizedBox(width: 14),
-                  ],
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text('Make your Christmas plans',
-                            style: AppText.titleLarge(color: _textColor)),
-                        const SizedBox(height: 2),
-                        Text(
-                          '$posted parishes have posted so far',
-                          style: AppText.caption(color: _subtextColor),
-                        ),
-                      ],
-                    ),
-                  ),
-                  Icon(Icons.chevron_right, color: accent),
-                ],
-              ),
-            ),
-          ),
-        ),
-      ),
-      const SizedBox(height: 30),
-    ];
-  }
-
-  /// The Christmas planner, in a sheet like "Plan ahead". Opening a parish
-  /// closes the sheet first, so Back lands on Home.
-  void _showChristmasPlanner(int year) {
-    _searchFocusNode.unfocus();
-    showModalBottomSheet<void>(
-      context: context,
-      backgroundColor: _isDark ? kCardColorDark : kCardColor,
-      isScrollControlled: true,
-      useSafeArea: true,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-      ),
-      builder: (sheetContext) => Padding(
-        // The place word is a text field: keep it above the keyboard.
-        padding: EdgeInsets.only(
-            bottom: MediaQuery.viewInsetsOf(sheetContext).bottom),
-        child: SingleChildScrollView(
-          child: ChristmasPlanCard(
-            parishes: _parishes,
-            userLocation: _userLocation,
-            year: year,
-            onOpenParish: (p) {
-              Navigator.pop(sheetContext);
-              _pushPage(ParishDetailPage(parish: p));
-            },
-          ),
-        ),
-      ),
-    );
-  }
-
   /// The planner sentence in a sheet over Home. Leaving it — to a parish or
   /// to the full list — closes the sheet first, so Back lands on Home.
   void _showPlanner() {
@@ -1875,6 +1805,19 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     ));
   }
 
+  /// Through Advent, once at least [kChristmasPlannerMinParishes] parishes
+  /// have posted Christmas Masses, the year to plan for; otherwise null and
+  /// there is no Christmas button. Below that count the planner would mostly
+  /// answer "not posted yet", a poor first impression of a seasonal feature.
+  int? get _christmasPlannerYear {
+    final year = currentChristmasSeasonYear();
+    if (year == null) return null;
+    return parishesWithChristmasMasses(_parishes, year) >=
+            kChristmasPlannerMinParishes
+        ? year
+        : null;
+  }
+
   Widget _buildQuickAccessButtons() {
     // Three tiles across a phone give each about a third of the width. At
     // large text sizes that is narrower than the word inside it — the labels
@@ -1882,6 +1825,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     // "Confession" mid-word. Stacked, each tile gets the full page width and
     // lays its icon out beside the label.
     final stacked = context.prefersStackedLayout;
+    final christmasYear = _christmasPlannerYear;
     final massAccent = primaryAccentFor(isDark: _isDark);
     final confessionAccent = violetAccentFor(isDark: _isDark);
     final goldAccent = goldTextAccentFor(isDark: _isDark);
@@ -1929,6 +1873,19 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
           ));
         },
       ),
+      // Advent only: a fourth button, the same shape as the three.
+      if (christmasYear != null)
+        _QuickAccessButton(
+          icon: CustomIcon.christmasTree(color: goldAccent, size: 28),
+          label: 'Christmas',
+          color: goldAccent,
+          horizontal: stacked,
+          onTap: () => _pushPage(ChristmasPlannerPage(
+            parishes: _parishes,
+            userLocation: _userLocation,
+            year: christmasYear,
+          )),
+        ),
     ];
 
     if (stacked) {
@@ -1941,14 +1898,44 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
         ],
       );
     }
-    return Row(
-      children: [
-        for (var i = 0; i < tiles.length; i++) ...[
-          if (i > 0) const SizedBox(width: 12),
-          Expanded(child: tiles[i]),
+    Widget row(List<Widget> tiles, {double gap = 12}) => Row(
+          children: [
+            for (var i = 0; i < tiles.length; i++) ...[
+              if (i > 0) SizedBox(width: gap),
+              Expanded(child: tiles[i]),
+            ],
+          ],
+        );
+    if (tiles.length < 4) return row(tiles);
+    // Four across leaves each tile a quarter of the row — on a 360pt phone,
+    // 74pt with the gaps drawn in to 8, against 64 for "Confession". At a
+    // modestly raised text size that's no longer enough, and a single word
+    // that can't fit breaks mid-word. Measured, not guessed: when the longest
+    // label won't fit a quarter, two rows of two.
+    const gap = 8.0;
+    return LayoutBuilder(builder: (context, constraints) {
+      final quarter = (constraints.maxWidth - 3 * gap) / 4;
+      final widest = [
+        for (final t in tiles.cast<_QuickAccessButton>())
+          (TextPainter(
+            text: TextSpan(
+                text: t.label, style: _QuickAccessButton.labelStyle(null)),
+            textDirection: TextDirection.ltr,
+            maxLines: 1,
+            textScaler: MediaQuery.textScalerOf(context),
+          )..layout())
+              .width,
+      ].reduce(math.max);
+      // A little air either side, so the word doesn't touch the tile's edge.
+      if (widest + 6 <= quarter) return row(tiles, gap: gap);
+      return Column(
+        children: [
+          row(tiles.sublist(0, 2)),
+          const SizedBox(height: 12),
+          row(tiles.sublist(2)),
         ],
-      ],
-    );
+      );
+    });
   }
 
   void _showFeedbackPage() {
@@ -2395,6 +2382,14 @@ class _QuickAccessButton extends StatelessWidget {
     this.horizontal = false,
   });
 
+  /// The label's style; shared with the Looking-for row, which measures the
+  /// labels to decide between four across and two rows of two.
+  static TextStyle labelStyle(Color? color) => GoogleFonts.inter(
+        fontSize: 11,
+        fontWeight: FontWeight.w600,
+        color: color,
+      );
+
   @override
   Widget build(BuildContext context) {
     final isDark = themeNotifier.isDarkMode;
@@ -2437,11 +2432,7 @@ class _QuickAccessButton extends StatelessWidget {
                   Expanded(
                     child: Text(
                       label,
-                      style: GoogleFonts.inter(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w600,
-                        color: textColor,
-                      ),
+                      style: labelStyle(textColor),
                     ),
                   ),
                 ],
@@ -2460,11 +2451,7 @@ class _QuickAccessButton extends StatelessWidget {
                   const SizedBox(height: 8),
                   Text(
                     label,
-                    style: GoogleFonts.inter(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w600,
-                      color: textColor,
-                    ),
+                    style: labelStyle(textColor),
                     textAlign: TextAlign.center,
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
@@ -2536,7 +2523,8 @@ class _NearbyParishCard extends StatelessWidget {
                 ),
                 const Spacer(),
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                   decoration: BoxDecoration(
                     color: kPrimaryColor.withValues(alpha: 0.1),
                     borderRadius: BorderRadius.circular(12),
@@ -2694,7 +2682,9 @@ class _HomeParishCard extends StatelessWidget {
                 const SizedBox(width: 4),
                 Expanded(
                   child: Text(
-                    next != null ? 'Next · ${next.display}' : 'Schedule unavailable',
+                    next != null
+                        ? 'Next · ${next.display}'
+                        : 'Schedule unavailable',
                     style: GoogleFonts.inter(
                       fontSize: 11,
                       color: subtextColor,
@@ -2911,7 +2901,8 @@ class _FeedbackPageState extends State<FeedbackPage> {
                   maxLines: 6,
                   style: GoogleFonts.inter(fontSize: 15, color: textColor),
                   decoration: InputDecoration(
-                    hintText: 'Tell us what you think, report a bug, or suggest a feature...',
+                    hintText:
+                        'Tell us what you think, report a bug, or suggest a feature...',
                     hintStyle: GoogleFonts.inter(color: subtextColor),
                     border: InputBorder.none,
                     contentPadding: const EdgeInsets.all(16),
@@ -2991,8 +2982,18 @@ class _SettingsPageState extends State<SettingsPage> {
   }
 
   static const _monthNames = [
-    'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
-    'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
+    'Jan',
+    'Feb',
+    'Mar',
+    'Apr',
+    'May',
+    'Jun',
+    'Jul',
+    'Aug',
+    'Sep',
+    'Oct',
+    'Nov',
+    'Dec',
   ];
 
   Future<void> _refreshParishData() async {
@@ -3210,55 +3211,56 @@ class _SettingsPageState extends State<SettingsPage> {
                     side: cardBorderSideFor(isDark: isDark),
                   ),
                   child: Column(
-                  children: [
-                    ListTile(
-                      leading: Container(
-                        padding: const EdgeInsets.all(8),
-                        decoration: BoxDecoration(
-                          color: accent.withValues(alpha: 0.1),
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                        child: _refreshing
-                            ? SizedBox(
-                                width: 24,
-                                height: 24,
-                                child: Padding(
-                                  padding: const EdgeInsets.all(2),
-                                  child: CircularProgressIndicator(
-                                    strokeWidth: 2,
-                                    color: accent,
+                    children: [
+                      ListTile(
+                        leading: Container(
+                          padding: const EdgeInsets.all(8),
+                          decoration: BoxDecoration(
+                            color: accent.withValues(alpha: 0.1),
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                          child: _refreshing
+                              ? SizedBox(
+                                  width: 24,
+                                  height: 24,
+                                  child: Padding(
+                                    padding: const EdgeInsets.all(2),
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2,
+                                      color: accent,
+                                    ),
                                   ),
+                                )
+                              : Icon(
+                                  Icons.cloud_download_outlined,
+                                  color: accent,
+                                  size: 24,
                                 ),
-                              )
-                            : Icon(
-                                Icons.cloud_download_outlined,
-                                color: accent,
-                                size: 24,
-                              ),
-                      ),
-                      title: Text(
-                        'Parish data',
-                        style: GoogleFonts.inter(
-                          fontSize: 16,
-                          fontWeight: FontWeight.w600,
-                          color: textColor,
                         ),
-                      ),
-                      // Value in the subtitle rather than a trailing widget:
-                      // a ListTile's trailing takes its natural width and
-                      // leaves the title the rest, which at large text sizes
-                      // set "Parish data" one letter per line.
-                      subtitle: Text(
-                        _dataStatusLine(),
-                        style: GoogleFonts.inter(
-                          fontSize: 13,
-                          color: subtextColor,
+                        title: Text(
+                          'Parish data',
+                          style: GoogleFonts.inter(
+                            fontSize: 16,
+                            fontWeight: FontWeight.w600,
+                            color: textColor,
+                          ),
                         ),
+                        // Value in the subtitle rather than a trailing widget:
+                        // a ListTile's trailing takes its natural width and
+                        // leaves the title the rest, which at large text sizes
+                        // set "Parish data" one letter per line.
+                        subtitle: Text(
+                          _dataStatusLine(),
+                          style: GoogleFonts.inter(
+                            fontSize: 13,
+                            color: subtextColor,
+                          ),
+                        ),
+                        onTap: _refreshing ? null : _refreshParishData,
+                        contentPadding: const EdgeInsets.symmetric(
+                            horizontal: 16, vertical: 8),
                       ),
-                      onTap: _refreshing ? null : _refreshParishData,
-                      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                    ),
-                  ],
+                    ],
                   ),
                 ),
               ),
@@ -3318,9 +3320,7 @@ class _FavoritesPageState extends State<FavoritesPage> {
   }
 
   List<Parish> get _favoriteParishes {
-    return _parishes
-        .where((p) => favoritesManager.isFavorite(p))
-        .toList();
+    return _parishes.where((p) => favoritesManager.isFavorite(p)).toList();
   }
 
   @override
@@ -3388,7 +3388,8 @@ class _FavoritesPageState extends State<FavoritesPage> {
             : ListView.separated(
                 padding: const EdgeInsets.all(20),
                 itemCount: favorites.length,
-                separatorBuilder: (context, index) => const SizedBox(height: 12),
+                separatorBuilder: (context, index) =>
+                    const SizedBox(height: 12),
                 itemBuilder: (context, index) {
                   final parish = favorites[index];
                   return GestureDetector(
@@ -3396,7 +3397,8 @@ class _FavoritesPageState extends State<FavoritesPage> {
                       Navigator.push(
                         context,
                         MaterialPageRoute(
-                          builder: (context) => ParishDetailPage(parish: parish),
+                          builder: (context) =>
+                              ParishDetailPage(parish: parish),
                         ),
                       );
                     },
@@ -3642,7 +3644,8 @@ class _AboutPageState extends State<AboutPage> {
                       'especially on holy days and holidays. It’s always a '
                       'good idea to double check with the parish before making '
                       'plans.',
-                      style: AppText.body(color: subtextColor).copyWith(height: 1.5),
+                      style: AppText.body(color: subtextColor)
+                          .copyWith(height: 1.5),
                     ),
                   ],
                 ),
@@ -3741,7 +3744,8 @@ class _AboutPageState extends State<AboutPage> {
                       'by Luis Prado, from the Noun Project (CC BY 3.0).\n\n'
                       'Typefaces: Inter and Cormorant Garamond (SIL Open Font '
                       'License 1.1).',
-                      style: AppText.body(color: subtextColor).copyWith(height: 1.5),
+                      style: AppText.body(color: subtextColor)
+                          .copyWith(height: 1.5),
                     ),
                     const SizedBox(height: 16),
                     Text(
@@ -3782,7 +3786,8 @@ class _AboutPageState extends State<AboutPage> {
                     const SizedBox(height: 12),
                     Text(
                       'Something wrong? Let us know.',
-                      style: AppText.body(color: subtextColor).copyWith(height: 1.5),
+                      style: AppText.body(color: subtextColor)
+                          .copyWith(height: 1.5),
                     ),
                     const SizedBox(height: 4),
                     InkWell(

@@ -21,23 +21,24 @@ import 'schedule_parser.dart';
 
 /// Which Mass of Christmas — the three a churchgoer chooses between.
 enum ChristmasService {
-  /// Dec 24, noon until 10 pm: the vigil Masses, where the families go.
+  /// Dec 24, noon until 9 pm: the vigil Masses, where the families go.
   eve,
 
-  /// Dec 24 from 10 pm through Dec 25 before 4 am: Midnight Mass and the
-  /// late Masses. A `00:00` dated Dec 25 lands here, not on Christmas Day —
-  /// it is the night of the 24th to everyone attending it.
-  night,
+  /// Dec 24 from 9 pm through Dec 25 before 4 am. What everyone calls
+  /// "Midnight Mass" whether it starts at 10 or at 12 — a `22:00` belongs
+  /// here, and so does a `00:00` dated Dec 25: it is the night of the 24th to
+  /// everyone attending it.
+  midnight,
 
   /// Dec 25 from 4 am.
-  day,
+  morning,
 }
 
 extension ChristmasServiceLabel on ChristmasService {
   String get label => switch (this) {
         ChristmasService.eve => 'Christmas Eve',
-        ChristmasService.night => 'Christmas night',
-        ChristmasService.day => 'Christmas Day',
+        ChristmasService.midnight => 'Midnight Mass',
+        ChristmasService.morning => 'Christmas Morning',
       };
 }
 
@@ -54,9 +55,9 @@ bool isChristmasMass(ScheduleEntry e) {
 ChristmasService? christmasServiceOf(ScheduleEntry e) {
   if (!isChristmasMass(e)) return null;
   if (e.date!.day == 24) {
-    return e.hour >= 22 ? ChristmasService.night : ChristmasService.eve;
+    return e.hour >= 21 ? ChristmasService.midnight : ChristmasService.eve;
   }
-  return e.hour < 4 ? ChristmasService.night : ChristmasService.day;
+  return e.hour < 4 ? ChristmasService.midnight : ChristmasService.morning;
 }
 
 /// The First Sunday of Advent: three Sundays before the last Sunday on or
@@ -76,7 +77,8 @@ DateTime Function() christmasClock = _seasonClock;
 /// `--dart-define=CHRISTMAS_NOW=2026-12-12` previews the season on a device
 /// out of season. Debug builds only, like REAL_GPS: a release build always
 /// reads the real date. It moves only the season decision — schedules and
-/// countdowns keep the real clock.
+/// countdowns keep the real clock. `CHRISTMAS_NOW=2026-12-24` (or `-12-31`)
+/// also shows Home's holiday greeting.
 const _christmasNow = String.fromEnvironment('CHRISTMAS_NOW');
 
 DateTime _seasonClock() => kDebugMode && _christmasNow.isNotEmpty
@@ -96,6 +98,10 @@ int? christmasSeasonYear(DateTime now) {
 /// [christmasSeasonYear] for right now, on [christmasClock]. What the UI asks.
 int? currentChristmasSeasonYear() => christmasSeasonYear(christmasClock());
 
+/// Now, on [christmasClock]: the day Home's Christmas and New Year greetings
+/// are decided by (`TodayHeroCard`), so the preview flag reaches them too.
+DateTime christmasNow() => christmasClock();
+
 /// Christmas Masses at least this many parishes must have posted before Home
 /// offers to plan with them. Below it the planner mostly answers "not posted
 /// yet", which is a poor first impression of a seasonal feature.
@@ -111,6 +117,49 @@ List<ScheduleEntry> christmasMasses(Parish parish, int year) {
       .toList()
     ..sort((a, b) => at(a).compareTo(at(b)));
 }
+
+/// [parish]'s extra confession times for Advent, as of [today], for the
+/// "Christmas Schedule" card: weekly slots first, then one-off dates in order.
+///
+/// Two shapes reach us. A one-off — a penance service, "extra confessors
+/// Dec 19" — is a *dated* entry (`mass_date`, the name every entry kind's date
+/// travels under), shown from today through Dec 24. A seasonal weekly slot is
+/// an undated entry whose note says so ("Advent schedule (Dec 2, 9, 16, 23)"),
+/// which is how the scraper records an Advent-only weekday; it is shown even
+/// in a week it's cancelled, because the card lists the season's slots, not
+/// this week's. A plain weekly slot is the regular schedule, already in the
+/// Confession card, and is left out. Nothing at all after Dec 24: Advent is over.
+List<ScheduleEntry> adventConfessions(Parish parish, int year, DateTime today) {
+  final day = DateTime(today.year, today.month, today.day);
+  final eve = DateTime(year, 12, 24);
+  if (day.isAfter(eve)) return const [];
+  final weekly = <ScheduleEntry>[];
+  final dated = <ScheduleEntry>[];
+  for (final e in parish.confTimes) {
+    final d = e.date;
+    if (d == null) {
+      if (_adventNote.hasMatch(e.note ?? '')) weekly.add(e);
+    } else if (!e.cancelled && !d.isBefore(day) && !d.isAfter(eve)) {
+      dated.add(e);
+    }
+  }
+  int minutes(ScheduleEntry e) => e.hour * 60 + e.minute;
+  weekly.sort((a, b) => a.dayOfWeek != b.dayOfWeek
+      ? a.dayOfWeek.compareTo(b.dayOfWeek)
+      : minutes(a).compareTo(minutes(b)));
+  dated.sort((a, b) => a.date != b.date
+      ? a.date!.compareTo(b.date!)
+      : minutes(a).compareTo(minutes(b)));
+  return [...weekly, ...dated];
+}
+
+/// A weekly confession note that marks the slot as Advent's, not the year's.
+final _adventNote = RegExp(r'\b(advent|christmas)\b|penance service|communal',
+    caseSensitive: false);
+
+/// "Wed, Dec 16" for a one-off, "Mondays" for a weekly Advent slot.
+String adventConfessionDayLabel(ScheduleEntry e) =>
+    e.date != null ? planDateLabel(e.date!) : '${e.dayName}s';
 
 /// [masses] grouped by service, in service order, omitting empty groups.
 Map<ChristmasService, List<ScheduleEntry>> groupByChristmasService(
@@ -137,7 +186,7 @@ int parishesWithChristmasMasses(List<Parish> parishes, int year) => {
 /// Friday's 8:30 on Dec 25 2026 alongside — or instead of — the Christmas
 /// Masses the bulletin actually lists.
 ///
-/// Only when the parish has a dated Christmas *Day* Mass (4 am on): a lone
+/// Only when the parish has a dated Christmas *morning* Mass (4 am on): a lone
 /// Midnight Mass says nothing about the morning, and a bulletin that prints
 /// "Christmas Day: Sunday schedule" leaves no dated Mass to go by. Dec 24 is
 /// never displaced — its morning Mass is an ordinary Advent weekday.
@@ -146,7 +195,7 @@ int parishesWithChristmasMasses(List<Parish> parishes, int year) => {
 List<ScheduleEntry> displaceWeeklyOnChristmas(List<ScheduleEntry> masses) {
   final days = {
     for (final e in masses)
-      if (!e.cancelled && christmasServiceOf(e) == ChristmasService.day)
+      if (!e.cancelled && christmasServiceOf(e) == ChristmasService.morning)
         DateTime(e.date!.year, 12, 25),
   };
   if (days.isEmpty) return masses;
@@ -213,7 +262,26 @@ String? christmasNote(ScheduleEntry e) {
 }
 
 const _occasionWords = {
-  'christmas', 'eve', 'day', 'night', 'midnight', 'vigil', 'dawn', 'mass',
-  'masses', 'of', 'the', 'at', 'during', 'in', 'on', 'and', 'nativity',
-  'lord', 'solemnity', 'holy', 'a',
+  'christmas',
+  'eve',
+  'day',
+  'night',
+  'midnight',
+  'vigil',
+  'dawn',
+  'mass',
+  'masses',
+  'of',
+  'the',
+  'at',
+  'during',
+  'in',
+  'on',
+  'and',
+  'nativity',
+  'lord',
+  'solemnity',
+  'holy',
+  'a',
+  'morning',
 };
