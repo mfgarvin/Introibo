@@ -300,6 +300,7 @@ The live version stays up and untouched throughout review.
 |---|---|---|---|
 | 1.0.0 | 155 | 2026-09-13 | first submission; live 2026-09-18 |
 | 1.1.0 | 171 | 2026-10-02 | visit planner, list filter bar, parish-page day chips; published 2026-10-03 |
+| 1.2.1 | 181 | 2026-12-12 | Christmas release; submitted for review 2026-12-12. Android's 1.2.1 is 180 — the Mac archived `main` one docs commit past the tag. Same release. |
 
 **Known issue shipped in 1.1.0, deliberately deferred:** a `RenderFlex`
 overflow of 62px at `lib/widgets/next_mass_tile.dart:151`. The countdown chip
