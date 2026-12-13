@@ -49,6 +49,12 @@ if [ "$DRY_RUN" -eq 1 ]; then
   exit 0
 fi
 
+# Clear out last run's IPA first. `flutter build ipa` exits 0 when the archive
+# succeeds but the export fails (an unaccepted Apple agreement, a missing
+# distribution certificate), so without this the check below finds the stale
+# IPA and blesses an old build as this one.
+rm -f build/ios/ipa/*.ipa
+
 echo
 flutter build ipa --release \
   --build-name="$build_name" \
@@ -59,7 +65,8 @@ flutter build ipa --release \
 # silently pins everybody to Lakewood — the failure this check exists for.
 ipa=$(ls -t build/ios/ipa/*.ipa 2>/dev/null | head -1)
 if [ -z "$ipa" ]; then
-  echo "error: no IPA produced in build/ios/ipa/" >&2
+  echo "error: no IPA produced in build/ios/ipa/ — the archive may have built" >&2
+  echo "       but the export failed; see the exportArchive errors above." >&2
   exit 1
 fi
 
