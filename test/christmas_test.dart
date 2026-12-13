@@ -508,6 +508,8 @@ void main() {
         expect(find.text('1 parish'), findsNothing,
             reason: 'the buttons are just the three names');
         expect(find.text('4:00 PM'), findsOneWidget);
+        // Notes are the parish page's job; the planner lists times only.
+        expect(find.textContaining("Children's Mass"), findsNothing);
         expect(find.text('Midnight'), findsNothing);
         expect(find.text('Far Parish'), findsNothing);
         expect(find.textContaining("1 parish within 10 mi hasn't posted"),

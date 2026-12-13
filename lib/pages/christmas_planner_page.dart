@@ -512,11 +512,6 @@ class _HitCard extends StatelessWidget {
           Text(hit.parish.city, style: AppText.caption(color: subtextColor)),
       ],
     );
-    final notes = [
-      for (final e in hit.masses)
-        if (christmasNote(e) case final String note)
-          '${christmasTimeLabel(e)} · $note',
-    ];
 
     return Container(
       decoration: BoxDecoration(
@@ -561,12 +556,6 @@ class _HitCard extends StatelessWidget {
                   runSpacing: 8,
                   children: [for (final e in hit.masses) _timePill(e)],
                 ),
-                for (final note in notes)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 8),
-                    child:
-                        Text(note, style: AppText.caption(color: subtextColor)),
-                  ),
               ],
             ),
           ),
